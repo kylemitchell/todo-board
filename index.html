@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo Board</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --background: 0 0% 3.9%;
+      --foreground: 0 0% 98%;
+      --card: 0 0% 3.9%;
+      --card-foreground: 0 0% 98%;
+      --popover: 0 0% 3.9%;
+      --popover-foreground: 0 0% 98%;
+      --primary: 0 0% 98%;
+      --primary-foreground: 0 0% 9%;
+      --secondary: 0 0% 14.9%;
+      --secondary-foreground: 0 0% 98%;
+      --muted: 0 0% 14.9%;
+      --muted-foreground: 0 0% 63.9%;
+      --accent: 0 0% 14.9%;
+      --accent-foreground: 0 0% 98%;
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 0 0% 14.9%;
+      --input: 0 0% 14.9%;
+      --ring: 0 0% 83.1%;
+      --radius: 0.5rem;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      padding: 1.5rem;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 {
+      font-size: 1.875rem;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .toggle-done-btn {
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) - 2px);
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+      user-select: none;
+    }
+
+    .toggle-done-btn:hover {
+      background: hsl(var(--accent));
+      color: hsl(var(--accent-foreground));
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+    }
+
+    .board.hide-done {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .board.hide-done .column.done {
+      display: none;
+    }
+
+    .column {
+      background: hsl(0 0% 6%);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      min-height: 500px;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .column.today {
+      background: hsl(0 0% 9%);
+      border-color: hsl(var(--border) / 0.6);
+    }
+
+    .column.done {
+      opacity: 0.6;
+    }
+
+    .column.drag-target {
+      border-color: hsl(0 0% 40%);
+      border-width: 2px;
+      box-shadow: 0 0 0 1px hsl(0 0% 40%);
+    }
+
+    .column-header {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: move;
+      user-select: none;
+    }
+
+    .column.dragging {
+      opacity: 0.5;
+    }
+
+    .column-header-title {
+      flex: 1;
+    }
+
+    .column-add-btn {
+      padding: 0.375rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) - 2px);
+      color: hsl(var(--muted-foreground));
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1;
+      transition: all 0.15s ease-in-out;
+      opacity: 0.6;
+      white-space: nowrap;
+    }
+
+    .column-add-btn:hover {
+      opacity: 1;
+      border-color: hsl(var(--ring));
+      background: hsl(var(--accent));
+      color: hsl(var(--accent-foreground));
+    }
+
+    .column-add-input {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--input));
+      border-radius: calc(var(--radius) - 2px);
+      padding: 0.5rem 0.75rem;
+      color: hsl(var(--foreground));
+      font-size: 0.875rem;
+      outline: none;
+      z-index: 5;
+      transition: all 0.15s ease-in-out;
+    }
+
+    .column-add-input:focus {
+      border-color: hsl(var(--ring));
+      box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+    }
+
+    .column-add-input::placeholder {
+      color: hsl(var(--muted-foreground));
+    }
+
+    .column-input-container {
+      position: relative;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .column-input-container.show {
+      display: block;
+    }
+
+    .items {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .item {
+      background: hsl(0 0% 10%);
+      color: hsl(0 0% 90%);
+      border: 1px solid hsl(0 0% 15%);
+      border-radius: calc(var(--radius) - 2px);
+      padding: 0.75rem;
+      cursor: move;
+      transition: all 0.15s ease-in-out;
+      position: relative;
+      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    }
+
+    .column.today .item {
+      background: hsl(0 0% 12%);
+      border-color: hsl(0 0% 17%);
+    }
+
+    .item:hover {
+      border-color: hsl(0 0% 20%);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    .column.today .item:hover {
+      background: hsl(0 0% 14%);
+      border-color: hsl(0 0% 22%);
+    }
+
+    .item.dragging {
+      opacity: 0.5;
+      transform: rotate(5deg) scale(1.02);
+      box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      transition: transform 200ms ease-out, opacity 200ms ease-out, box-shadow 200ms ease-out;
+    }
+
+    .column.done .item {
+      opacity: 0.6;
+    }
+
+    .column.done .item:hover {
+      opacity: 0.8;
+    }
+
+
+    .item-title {
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      word-wrap: break-word;
+      color: hsl(0 0% 90%);
+      cursor: text;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .item-title.editing {
+      display: none;
+    }
+
+    .item-edit-input {
+      width: 100%;
+      padding: 0.375rem 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      background: hsl(0 0% 12%);
+      color: hsl(0 0% 90%);
+      border: 1px solid hsl(0 0% 18%);
+      border-radius: calc(var(--radius) - 2px);
+      outline: none;
+      margin-bottom: 0.5rem;
+      font-family: inherit;
+      transition: all 0.15s ease-in-out;
+    }
+
+    .item-edit-input:focus {
+      border-color: hsl(0 0% 25%);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+    }
+
+    .item-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .item-tag {
+      display: inline-block;
+      padding: 0.125rem 0.5rem;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      border-radius: calc(var(--radius) - 2px);
+      color: hsl(var(--foreground));
+      opacity: 0.9;
+    }
+
+    .item-url {
+      margin-bottom: 8px;
+    }
+
+    .item-url a {
+      color: hsl(0 0% 80%);
+      text-decoration: none;
+      font-size: 0.8125rem;
+      word-break: break-all;
+      opacity: 0.9;
+      transition: opacity 0.15s ease-in-out;
+    }
+
+    .item-url a:hover {
+      text-decoration: underline;
+      opacity: 1;
+      color: hsl(0 0% 95%);
+    }
+
+    .item-meta {
+      font-size: 0.6875rem;
+      color: hsl(0 0% 60%);
+      margin-bottom: 0.5rem;
+    }
+
+    .item-menu {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.15s ease-in-out;
+      border-radius: calc(var(--radius) - 2px);
+    }
+
+    .item:hover .item-menu {
+      opacity: 1;
+    }
+
+    .item-menu:hover {
+      background: hsl(var(--accent));
+    }
+
+    .menu-dots {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-dot {
+      width: 3px;
+      height: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+    }
+
+    .overflow-menu {
+      position: absolute;
+      top: 2rem;
+      right: 0;
+      background: hsl(var(--popover));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.25rem;
+      min-width: 7.5rem;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      z-index: 10;
+      display: none;
+    }
+
+    .overflow-menu.show {
+      display: block;
+    }
+
+    .overflow-menu-item {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8125rem;
+      color: hsl(var(--popover-foreground));
+      cursor: pointer;
+      border-radius: calc(var(--radius) - 2px);
+      transition: background 0.15s ease-in-out;
+    }
+
+    .overflow-menu-item:hover {
+      background: hsl(var(--accent));
+      color: hsl(var(--accent-foreground));
+    }
+
+    .overflow-menu-item.delete {
+      color: hsl(var(--destructive-foreground));
+    }
+
+    .overflow-menu-item.delete:hover {
+      background: hsl(var(--destructive));
+      color: hsl(var(--destructive-foreground));
+    }
+
+    .drop-zone.drag-over {
+      background-color: hsl(var(--accent) / 0.3);
+      border: 2px dashed hsl(var(--ring));
+      border-radius: calc(var(--radius) - 2px);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: hsl(var(--muted-foreground));
+      padding: 2.5rem 1.25rem;
+      font-size: 0.875rem;
+    }
+
+  </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Todo Board</h1>
+      <div class="controls">
+        <button class="toggle-done-btn" id="hideDoneToggle">show done</button>
+        <button class="toggle-done-btn" id="installBtn" style="display: none;">Install App</button>
+      </div>
+    </header>
+
+    <div class="board" id="board">
+      <div class="column today" data-status="today">
+        <div class="column-header">
+          <span class="column-header-title">Today</span>
+          <button class="column-add-btn" data-status="today" title="Add todo">add</button>
+        </div>
+        <div class="column-input-container" data-status="today">
+          <input type="text" class="column-add-input" placeholder="Todo title..." data-status="today">
+        </div>
+        <div class="items" id="items-today"></div>
+      </div>
+      <div class="column soon" data-status="soon">
+        <div class="column-header">
+          <span class="column-header-title">Soon</span>
+          <button class="column-add-btn" data-status="soon" title="Add todo">add to do</button>
+        </div>
+        <div class="column-input-container" data-status="soon">
+          <input type="text" class="column-add-input" placeholder="Todo title..." data-status="soon">
+        </div>
+        <div class="items" id="items-soon"></div>
+      </div>
+      <div class="column later" data-status="later">
+        <div class="column-header">
+          <span class="column-header-title">Later</span>
+          <button class="column-add-btn" data-status="later" title="Add todo">add to do</button>
+        </div>
+        <div class="column-input-container" data-status="later">
+          <input type="text" class="column-add-input" placeholder="Todo title..." data-status="later">
+        </div>
+        <div class="items" id="items-later"></div>
+      </div>
+      <div class="column done" data-status="done">
+        <div class="column-header">
+          <span class="column-header-title">Done</span>
+          <button class="column-add-btn" data-status="done" title="Add todo">add to do</button>
+        </div>
+        <div class="column-input-container" data-status="done">
+          <input type="text" class="column-add-input" placeholder="Todo title..." data-status="done">
+        </div>
+        <div class="items" id="items-done"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'todo-board-data';
+    const COLUMN_ORDER_KEY = 'todo-board-column-order';
+    let todos = [];
+    let draggedElement = null;
+    let draggedColumn = null;
+    
+    // Default column order
+    const defaultColumnOrder = ['today', 'soon', 'later', 'done'];
+
+    // Load todos from localStorage
+    function loadTodos() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          todos = JSON.parse(stored);
+        } else {
+          todos = [];
+        }
+      } catch (error) {
+        console.error('Error loading todos:', error);
+        todos = [];
+      }
+    }
+
+    // Load column order from localStorage
+    function loadColumnOrder() {
+      try {
+        const stored = localStorage.getItem(COLUMN_ORDER_KEY);
+        if (stored) {
+          return JSON.parse(stored);
+        }
+      } catch (error) {
+        console.error('Error loading column order:', error);
+      }
+      return defaultColumnOrder;
+    }
+
+    // Save column order to localStorage
+    function saveColumnOrder(order) {
+      try {
+        localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(order));
+      } catch (error) {
+        console.error('Error saving column order:', error);
+      }
+    }
+
+    // Save todos to localStorage
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (error) {
+        console.error('Error saving todos:', error);
+        alert('Failed to save todos. Storage may be full.');
+      }
+    }
+
+    // Parse hashtags from text
+    function parseHashtags(text) {
+      const hashtagRegex = /#(\w+)/g;
+      const matches = text.match(hashtagRegex);
+      if (!matches) return { cleanText: text, tags: [] };
+      
+      const tags = matches.map(match => match.substring(1).toLowerCase());
+      const cleanText = text.replace(hashtagRegex, '').trim().replace(/\s+/g, ' ');
+      
+      return { cleanText, tags };
+    }
+
+    // Generate consistent color for a tag
+    function getTagColor(tag) {
+      // Color palette - muted, dark mode appropriate colors
+      const colors = [
+        '#1e40af', // muted blue
+        '#6b21a8', // muted purple
+        '#9f1239', // muted pink
+        '#78350f', // muted amber
+        '#14532d', // muted green
+        '#7f1d1d', // muted red
+        '#164e63', // muted cyan
+        '#7c2d12', // muted orange
+        '#312e81', // muted indigo
+        '#134e4a', // muted teal
+      ];
+      
+      // Simple hash function to get consistent color for same tag
+      let hash = 0;
+      for (let i = 0; i < tag.length; i++) {
+        hash = tag.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    // Format timestamp to human-readable
+    function formatDate(isoString) {
+      if (!isoString) return '';
+      const date = new Date(isoString);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
+
+      if (diffMins < 1) return 'just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      if (diffHours < 24) return `${diffHours}h ago`;
+      if (diffDays < 7) return `${diffDays}d ago`;
+      return date.toLocaleDateString();
+    }
+
+    // Create item element
+    function createItemElement(todo) {
+      const item = document.createElement('div');
+      item.className = 'item';
+      
+      item.draggable = true;
+      item.dataset.id = todo.id;
+
+      const title = document.createElement('div');
+      title.className = 'item-title';
+      title.textContent = todo.title;
+
+      // Edit input (hidden by default)
+      const editInput = document.createElement('input');
+      editInput.type = 'text';
+      editInput.className = 'item-edit-input';
+      editInput.style.display = 'none';
+      // Reconstruct title with tags for editing
+      const titleWithTags = todo.tags && todo.tags.length > 0 
+        ? `${todo.title} ${todo.tags.map(t => `#${t}`).join(' ')}`
+        : todo.title;
+      editInput.value = titleWithTags;
+
+      // Double-click to edit
+      title.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        startEditing(item, todo.id, title, editInput);
+      });
+
+      // Tags container (will be hidden during edit)
+      let tagsContainer = null;
+      if (todo.tags && todo.tags.length > 0) {
+        tagsContainer = document.createElement('div');
+        tagsContainer.className = 'item-tags';
+        
+        todo.tags.forEach(tag => {
+          const tagElement = document.createElement('span');
+          tagElement.className = 'item-tag';
+          tagElement.textContent = `#${tag}`;
+          tagElement.style.backgroundColor = getTagColor(tag);
+          tagsContainer.appendChild(tagElement);
+        });
+      }
+
+      // Append elements
+      item.appendChild(title);
+      item.appendChild(editInput);
+      if (tagsContainer) {
+        item.appendChild(tagsContainer);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'item-meta';
+      meta.textContent = `Created ${formatDate(todo.createdAt)}`;
+      if (todo.completedAt) {
+        meta.textContent += ` • Completed ${formatDate(todo.completedAt)}`;
+      }
+
+      // Overflow menu button
+      const menuButton = document.createElement('div');
+      menuButton.className = 'item-menu';
+      menuButton.onclick = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        toggleMenu(menuButton);
+      };
+
+      const menuDots = document.createElement('div');
+      menuDots.className = 'menu-dots';
+      for (let i = 0; i < 3; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'menu-dot';
+        menuDots.appendChild(dot);
+      }
+      menuButton.appendChild(menuDots);
+
+      // Overflow menu dropdown
+      const overflowMenu = document.createElement('div');
+      overflowMenu.className = 'overflow-menu';
+      
+      const deleteItem = document.createElement('div');
+      deleteItem.className = 'overflow-menu-item delete';
+      deleteItem.textContent = 'Delete';
+      deleteItem.onclick = (e) => {
+        e.stopPropagation();
+        closeAllMenus();
+        deleteTodo(todo.id);
+      };
+      overflowMenu.appendChild(deleteItem);
+
+      if (todo.url) {
+        const urlDiv = document.createElement('div');
+        urlDiv.className = 'item-url';
+        const link = document.createElement('a');
+        link.href = todo.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = todo.url;
+        urlDiv.appendChild(link);
+        item.appendChild(urlDiv);
+      }
+      item.appendChild(meta);
+      item.appendChild(menuButton);
+      item.appendChild(overflowMenu);
+
+      // Drag event handlers
+      item.addEventListener('dragstart', (e) => {
+        draggedElement = item;
+        item.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', todo.id);
+      });
+
+      item.addEventListener('dragend', () => {
+        item.classList.remove('dragging');
+        draggedElement = null;
+        // Remove highlight from all columns
+        document.querySelectorAll('.column').forEach(col => {
+          col.classList.remove('drag-target');
+        });
+      });
+
+      return item;
+    }
+
+    // Render all todos
+    function renderTodos() {
+      const columns = {
+        today: document.getElementById('items-today'),
+        soon: document.getElementById('items-soon'),
+        later: document.getElementById('items-later'),
+        done: document.getElementById('items-done')
+      };
+
+      // Clear all columns (but keep input containers)
+      Object.values(columns).forEach(col => {
+        // Remove only items, keep input container
+        const items = col.querySelectorAll('.item, .empty-state');
+        items.forEach(item => item.remove());
+      });
+
+      // Sort todos by status, then maintain order within status
+      const todosByStatus = {
+        today: todos.filter(t => t.status === 'today'),
+        soon: todos.filter(t => t.status === 'soon'),
+        later: todos.filter(t => t.status === 'later'),
+        done: todos.filter(t => t.status === 'done')
+      };
+
+      // Add todos to their columns in order
+      Object.entries(todosByStatus).forEach(([status, statusTodos]) => {
+        const column = columns[status];
+        if (column) {
+          statusTodos.forEach(todo => {
+            const item = createItemElement(todo);
+            column.appendChild(item);
+          });
+        }
+      });
+
+      // Add empty state if column is empty
+      Object.entries(columns).forEach(([status, col]) => {
+        const items = col.querySelectorAll('.item');
+        if (items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No items';
+          col.appendChild(empty);
+        }
+      });
+      
+    }
+
+    // Create new todo
+    function createTodo(title, url, status = 'today') {
+      // Parse hashtags from title
+      const { cleanText, tags } = parseHashtags(title);
+      
+      const newTodo = {
+        id: Date.now().toString(),
+        title: cleanText,
+        tags: tags,
+        url: url ? url.trim() : null,
+        status: status,
+        createdAt: new Date().toISOString(),
+        completedAt: null
+      };
+
+      todos.push(newTodo);
+      saveTodos();
+      renderTodos();
+    }
+
+    // Move todo to different status
+    function moveTodo(id, newStatus) {
+      const todo = todos.find(t => t.id === id);
+      if (!todo) return;
+
+      const oldStatus = todo.status;
+      todo.status = newStatus;
+
+      // Set completedAt when moving to done
+      if (newStatus === 'done' && !todo.completedAt) {
+        todo.completedAt = new Date().toISOString();
+      }
+      // Clear completedAt when moving out of done
+      if (oldStatus === 'done' && newStatus !== 'done') {
+        todo.completedAt = null;
+      }
+
+      saveTodos();
+      renderTodos();
+    }
+
+    // Delete todo
+    function deleteTodo(id) {
+      if (!confirm('Are you sure you want to delete this todo?')) {
+        return;
+      }
+
+      todos = todos.filter(t => t.id !== id);
+      saveTodos();
+      renderTodos();
+    }
+
+    // Start editing a todo
+    function startEditing(item, todoId, titleElement, inputElement) {
+      // Disable dragging while editing
+      item.draggable = false;
+      
+      // Hide title and tags, show input
+      titleElement.style.display = 'none';
+      const tagsContainer = item.querySelector('.item-tags');
+      if (tagsContainer) {
+        tagsContainer.style.display = 'none';
+      }
+      inputElement.style.display = 'block';
+      inputElement.focus();
+      inputElement.select();
+
+      // Save on Enter or blur
+      const saveEdit = () => {
+        const newText = inputElement.value.trim();
+        if (newText) {
+          updateTodo(todoId, newText);
+        } else {
+          // Cancel edit if empty
+          cancelEdit(item, titleElement, inputElement, tagsContainer);
+        }
+      };
+
+      const handleKeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          inputElement.removeEventListener('keydown', handleKeydown);
+          inputElement.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          inputElement.removeEventListener('keydown', handleKeydown);
+          cancelEdit(item, titleElement, inputElement, tagsContainer);
+        }
+      };
+
+      inputElement.addEventListener('blur', saveEdit, { once: true });
+      inputElement.addEventListener('keydown', handleKeydown);
+    }
+
+    // Cancel editing
+    function cancelEdit(item, titleElement, inputElement, tagsContainer) {
+      item.draggable = true;
+      titleElement.style.display = 'block';
+      inputElement.style.display = 'none';
+      if (tagsContainer) {
+        tagsContainer.style.display = 'flex';
+      }
+    }
+
+    // Update todo with new text
+    function updateTodo(todoId, newText) {
+      const todo = todos.find(t => t.id === todoId);
+      if (!todo) return;
+
+      // Parse hashtags from new text
+      const { cleanText, tags } = parseHashtags(newText);
+      
+      todo.title = cleanText;
+      todo.tags = tags;
+
+      saveTodos();
+      renderTodos();
+    }
+
+    // Toggle overflow menu
+    function toggleMenu(menuButton) {
+      const menu = menuButton.nextElementSibling;
+      const isOpen = menu.classList.contains('show');
+      
+      // Close all menus first
+      closeAllMenus();
+      
+      // Open this menu if it wasn't open
+      if (!isOpen) {
+        menu.classList.add('show');
+      }
+    }
+
+    // Close all overflow menus
+    function closeAllMenus() {
+      document.querySelectorAll('.overflow-menu').forEach(menu => {
+        menu.classList.remove('show');
+      });
+    }
+
+    // Setup drag and drop on columns
+    function setupDragAndDrop() {
+      const columnIds = ['items-today', 'items-soon', 'items-later', 'items-done'];
+      let dragOverElement = null;
+      
+      columnIds.forEach(id => {
+        const column = document.getElementById(id);
+        if (!column) return;
+        
+        column.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          
+          // Highlight the target column
+          const columnElement = column.closest('.column');
+          if (columnElement) {
+            // Remove highlight from all columns first
+            document.querySelectorAll('.column').forEach(col => {
+              col.classList.remove('drag-target');
+            });
+            // Add highlight to current column
+            columnElement.classList.add('drag-target');
+          }
+          
+          // Find the item being dragged over
+          const afterElement = getDragAfterElement(column, e.clientY);
+          const items = column.querySelectorAll('.item:not(.dragging)');
+          
+          if (afterElement == null) {
+            column.appendChild(draggedElement);
+          } else {
+            column.insertBefore(draggedElement, afterElement);
+          }
+          
+          column.classList.add('drag-over');
+        });
+
+        column.addEventListener('dragleave', (e) => {
+          // Only remove highlight if we're actually leaving the column (not just moving to a child element)
+          const columnElement = column.closest('.column');
+          if (columnElement && !columnElement.contains(e.relatedTarget)) {
+            columnElement.classList.remove('drag-target');
+          }
+          column.classList.remove('drag-over');
+        });
+
+        column.addEventListener('drop', (e) => {
+          e.preventDefault();
+          column.classList.remove('drag-over');
+          
+          // Remove highlight from all columns
+          const columnElement = column.closest('.column');
+          if (columnElement) {
+            columnElement.classList.remove('drag-target');
+          }
+
+          if (draggedElement) {
+            const todoId = draggedElement.dataset.id;
+            const newStatus = columnElement ? columnElement.dataset.status : null;
+            const todo = todos.find(t => t.id === todoId);
+            
+            if (todo && newStatus) {
+              // Get the new position in the column
+              const items = Array.from(column.querySelectorAll('.item:not(.dragging)'));
+              const dropY = e.clientY;
+              let newIndex = items.length;
+              
+              // Find the index where to insert
+              for (let i = 0; i < items.length; i++) {
+                const itemRect = items[i].getBoundingClientRect();
+                if (dropY < itemRect.top + itemRect.height / 2) {
+                  newIndex = i;
+                  break;
+                }
+              }
+              
+              // Reorder todos array
+              reorderTodo(todoId, newStatus, newIndex);
+            }
+          }
+        });
+      });
+    }
+
+    // Get the element after which to insert the dragged element
+    function getDragAfterElement(container, y) {
+      const draggableElements = [...container.querySelectorAll('.item:not(.dragging)')];
+      
+      return draggableElements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        
+        if (offset < 0 && offset > closest.offset) {
+          return { offset: offset, element: child };
+        } else {
+          return closest;
+        }
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    // Reorder todo within a column or move between columns
+    function reorderTodo(todoId, newStatus, newIndex) {
+      const todo = todos.find(t => t.id === todoId);
+      if (!todo) return;
+
+      const oldStatus = todo.status;
+      
+      // Remove todo from current position
+      const currentIndex = todos.findIndex(t => t.id === todoId);
+      todos.splice(currentIndex, 1);
+      
+      // Get all todos in the target status (excluding the one we're moving)
+      const todosInStatus = todos.filter(t => t.status === newStatus);
+      
+      // Update status and handle completedAt
+      todo.status = newStatus;
+      if (newStatus === 'done' && !todo.completedAt) {
+        todo.completedAt = new Date().toISOString();
+      }
+      if (oldStatus === 'done' && newStatus !== 'done') {
+        todo.completedAt = null;
+      }
+      
+      // Insert at the correct position
+      if (newIndex >= todosInStatus.length) {
+        // Append to end
+        todos.push(todo);
+      } else {
+        // Find the position in the full todos array
+        const targetTodo = todosInStatus[newIndex];
+        const insertIndex = todos.findIndex(t => t.id === targetTodo.id);
+        todos.splice(insertIndex, 0, todo);
+      }
+
+      saveTodos();
+      renderTodos();
+    }
+
+    // Show column input
+    function showColumnInput(status) {
+      closeAllColumnInputs();
+      const container = document.querySelector(`.column-input-container[data-status="${status}"]`);
+      const input = document.querySelector(`.column-add-input[data-status="${status}"]`);
+      if (container && input) {
+        container.classList.add('show');
+        input.focus();
+      }
+    }
+
+    // Close all column inputs
+    function closeAllColumnInputs() {
+      document.querySelectorAll('.column-input-container').forEach(container => {
+        container.classList.remove('show');
+        const input = container.querySelector('.column-add-input');
+        if (input) input.value = '';
+      });
+    }
+
+    // Handle column add button clicks
+    function setupColumnAddButtons() {
+      document.querySelectorAll('.column-add-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const status = btn.dataset.status;
+          showColumnInput(status);
+        });
+      });
+    }
+
+    // Handle column input submissions
+    function setupColumnInputs() {
+      document.querySelectorAll('.column-add-input').forEach(input => {
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const title = input.value.trim();
+            const status = input.dataset.status;
+            if (title) {
+              createTodo(title, null, status);
+              closeAllColumnInputs();
+            }
+          } else if (e.key === 'Escape') {
+            closeAllColumnInputs();
+          }
+        });
+
+        input.addEventListener('blur', () => {
+          // Close on blur, but with a small delay to allow click events
+          setTimeout(() => {
+            const title = input.value.trim();
+            if (!title) {
+              closeAllColumnInputs();
+            }
+          }, 200);
+        });
+      });
+    }
+
+    // Setup column drag and drop
+    function setupColumnDragAndDrop() {
+      const board = document.getElementById('board');
+      const columns = board.querySelectorAll('.column');
+      
+      columns.forEach(column => {
+        const header = column.querySelector('.column-header');
+        if (!header) return;
+        
+        header.draggable = true;
+        
+        header.addEventListener('dragstart', (e) => {
+          // Don't drag if clicking on the add button
+          if (e.target.classList.contains('column-add-btn') || e.target.closest('.column-add-btn')) {
+            e.preventDefault();
+            return;
+          }
+          draggedColumn = column;
+          column.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/html', column.outerHTML);
+        });
+        
+        header.addEventListener('dragend', () => {
+          column.classList.remove('dragging');
+          draggedColumn = null;
+        });
+      });
+      
+      board.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        
+        if (!draggedColumn) return;
+        
+        const afterElement = getDragAfterColumn(board, e.clientX);
+        if (afterElement == null) {
+          board.appendChild(draggedColumn);
+        } else {
+          board.insertBefore(draggedColumn, afterElement);
+        }
+      });
+      
+      board.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (draggedColumn) {
+          saveColumnOrderFromDOM();
+        }
+      });
+    }
+    
+    // Get the column after which to insert the dragged column
+    function getDragAfterColumn(container, x) {
+      const draggableColumns = [...container.querySelectorAll('.column:not(.dragging)')];
+      
+      return draggableColumns.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = x - box.left - box.width / 2;
+        
+        if (offset < 0 && offset > closest.offset) {
+          return { offset: offset, element: child };
+        } else {
+          return closest;
+        }
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+    
+    // Save column order from DOM
+    function saveColumnOrderFromDOM() {
+      const board = document.getElementById('board');
+      const columns = Array.from(board.querySelectorAll('.column'));
+      const order = columns.map(col => col.dataset.status);
+      saveColumnOrder(order);
+    }
+    
+    // Reorder columns based on saved order
+    function reorderColumns() {
+      const order = loadColumnOrder();
+      const board = document.getElementById('board');
+      const columns = Array.from(board.querySelectorAll('.column'));
+      
+      // Create a map of status to column
+      const columnMap = {};
+      columns.forEach(col => {
+        columnMap[col.dataset.status] = col;
+      });
+      
+      // Clear board
+      board.innerHTML = '';
+      
+      // Append columns in saved order
+      order.forEach(status => {
+        if (columnMap[status]) {
+          board.appendChild(columnMap[status]);
+        }
+      });
+    }
+
+    // Initialize - hide done by default
+    const board = document.getElementById('board');
+    board.classList.add('hide-done');
+    
+    document.getElementById('hideDoneToggle').addEventListener('click', (e) => {
+      const isHidden = board.classList.contains('hide-done');
+      if (isHidden) {
+        board.classList.remove('hide-done');
+        e.target.textContent = 'hide done';
+      } else {
+        board.classList.add('hide-done');
+        e.target.textContent = 'show done';
+      }
+    });
+
+    // Close menus when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.item-menu') && !e.target.closest('.overflow-menu')) {
+        closeAllMenus();
+      }
+      if (!e.target.closest('.column-input-container') && !e.target.closest('.column-add-btn')) {
+        const input = e.target.closest('.column-add-input');
+        if (!input) {
+          closeAllColumnInputs();
+        }
+      }
+    });
+
+
+    // PWA Install functionality
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'block';
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          installBtn.style.display = 'none';
+        }
+        deferredPrompt = null;
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBtn.style.display = 'none';
+      deferredPrompt = null;
+    });
+
+    // Register service worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then((registration) => {
+            console.log('SW registered: ', registration);
+          })
+          .catch((registrationError) => {
+            console.log('SW registration failed: ', registrationError);
+          });
+      });
+    }
+
+    // Load and render on page load
+    loadTodos();
+    reorderColumns();
+    setupDragAndDrop();
+    setupColumnDragAndDrop();
+    setupColumnAddButtons();
+    setupColumnInputs();
+    renderTodos();
+  </script>
+</body>
+</html>

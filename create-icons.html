@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Create Icons for Todo Board PWA</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 40px;
+      text-align: center;
+      background: #1a1a1a;
+      color: #fff;
+    }
+    canvas {
+      border: 1px solid #333;
+      margin: 20px;
+      background: #000;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      margin: 10px;
+      cursor: pointer;
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 4px;
+    }
+    button:hover {
+      background: #e0e0e0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Create PWA Icons</h1>
+  <p>Click the buttons below to generate and download the icons.</p>
+  <canvas id="canvas192" width="192" height="192"></canvas>
+  <canvas id="canvas512" width="512" height="512"></canvas>
+  <br>
+  <button onclick="createIcon(192, 'icon-192.png')">Download 192x192 Icon</button>
+  <button onclick="createIcon(512, 'icon-512.png')">Download 512x512 Icon</button>
+  <button onclick="createAllIcons()">Download Both Icons</button>
+  
+  <script>
+    function drawIcon(ctx, size) {
+      // Black background
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, size, size);
+      
+      // White border rectangle
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, size / 20);
+      const padding = size / 10;
+      ctx.strokeRect(padding, padding, size - (padding * 2), size - (padding * 2));
+      
+      // "TODO" text
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${size / 5}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TODO', size / 2, size / 2);
+    }
+    
+    function createIcon(size, filename) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      
+      drawIcon(ctx, size);
+      
+      // Trigger download
+      canvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        console.log(`Downloaded ${filename}`);
+      }, 'image/png');
+    }
+    
+    function createAllIcons() {
+      createIcon(192, 'icon-192.png');
+      setTimeout(() => createIcon(512, 'icon-512.png'), 300);
+    }
+    
+    // Draw previews on page load
+    window.addEventListener('load', () => {
+      const ctx192 = document.getElementById('canvas192').getContext('2d');
+      const ctx512 = document.getElementById('canvas512').getContext('2d');
+      drawIcon(ctx192, 192);
+      drawIcon(ctx512, 512);
+    });
+  </script>
+</body>
+</html>
+
